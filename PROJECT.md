@@ -21,6 +21,7 @@ works from `file://` and on GitHub Pages) that visualises **Voronoi tilings of p
 | "Mesh" control looked broken (owner) | removed: the helper-mesh resolution is now automatic (≈30 mesh triangles per cell, 3–20 subdivisions per edge); it never changed the result |
 | Every face gets at least one cell (owner) | done: "At least one cell per face" (default on) adds a seed inside each face without one, and pins one seed per face during Lloyd (centroid clamped into its face) |
 | Pastel colours (owner) | done: pastel cell / area / neighbour palettes, softer lighting and lines; gold seeds (owner request) |
+| "Random seed" seemed to do nothing (owner) | fixed: renamed "Random #"; it now also rotates the Fibonacci spiral (uniform random rotation); hidden with a hint for face/vertex/edge seeds when Jitter = 0 (nothing random there) |
 | Maintain this PROJECT.md | ongoing |
 
 Defaults agreed with the owner (all proposed defaults accepted): seed placements random / Fibonacci /

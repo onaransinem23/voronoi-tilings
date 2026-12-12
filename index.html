@@ -27,9 +27,9 @@
     <select id="placement"></select>
     <label class="row" id="countRow" title="Number of seeds = number of Voronoi cells"><span>Density</span><input id="countRange" type="range" min="1" max="400" step="1"><input id="count" type="number" min="1" max="2000" step="1" class="num"></label>
     <label class="row" id="levelRow" title="Subdivide every face k times and put a seed on each grid point / small triangle / grid edge. Keeps the symmetry of the solid."><span>Density</span><input id="levelRange" type="range" min="1" max="10" step="1"><input id="level" type="number" min="1" max="10" step="1" class="num"></label>
-    <div id="levelCount" class="muted"></div><div id="countNote" class="muted"></div>
+    <div id="levelCount" class="muted"></div><div id="rngNote" class="muted" hidden>These seeds are fixed by the solid. Turn up Jitter to randomise them.</div><div id="countNote" class="muted"></div>
     <label class="check" title="Add a seed inside every face that has none, and keep one seed inside each face during Lloyd relaxation, so every face always has its own cell"><input id="perFace" type="checkbox"> At least one cell per face</label>
-    <label class="row"><span>Random seed</span><input id="rngSeed" type="number" min="0" step="1" class="num"><button id="dice" class="small" title="New random seed">🎲</button></label>
+    <label class="row" id="rngRow" title="Number that drives the random choices (random positions, Fibonacci rotation, jitter). The same number always gives the same arrangement; 🎲 picks a new one."><span>Random #</span><input id="rngSeed" type="number" min="0" step="1" class="num"><button id="dice" class="small" title="New random seed">🎲</button></label>
     <label class="row" title="Random displacement of every seed, in units of the mean edge length (useful to break the symmetry of the regular placements)">
       <span>Jitter</span><input id="jitterRange" type="range" min="0" max="1" step="0.01"><input id="jitter" type="number" min="0" max="5" step="0.01" class="num"></label>
   </section>

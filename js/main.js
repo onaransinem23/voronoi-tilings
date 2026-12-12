@@ -227,6 +227,8 @@ function syncControls() {
   $('levelRow').hidden = counted;
   $('level').value = state.level; $('levelRange').value = state.level;
   $('perFace').checked = state.perFace;
+  const fixed = !counted && state.jitter === 0;
+  $('rngRow').hidden = fixed; $('rngNote').hidden = !fixed;
   $('levelCount').textContent = counted ? '' : `${seedCount(surface(), state)} cells`;
   $('countNote').textContent = counted && state.perFace && state.count < surface().faces.length ? `raised to ${surface().faces.length} (one per face)` : '';
   $('count').value = state.count; $('countRange').value = Math.min(400, state.count);

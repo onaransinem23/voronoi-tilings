@@ -28,9 +28,10 @@ export function makeSeeds(S, opts) {
     case 'fibonacci': {
       seeds = [];
       const N = opts.count;
+      const R = randomRotation(rng); // the random number turns the whole spiral
       for (let i = 0; i < N; i++) {
         const z = 1 - (2 * i + 1) / N, r = Math.sqrt(Math.max(0, 1 - z * z)), phi = i * GOLDEN_ANGLE;
-        seeds.push(radialProject(S, [r * Math.cos(phi), r * Math.sin(phi), z]));
+        seeds.push(radialProject(S, R([r * Math.cos(phi), r * Math.sin(phi), z])));
       }
       break;
     }
@@ -70,6 +71,18 @@ function randomInFace(S, f, rng) {
   // keep away from the boundary by a hair so the seed is strictly inside
   r1 *= 0.999; r2 *= 0.999;
   return { p: add(F.c, add(scale(sub(B, F.c), r1), scale(sub(C, F.c), r2))), f };
+}
+
+/** Uniformly random rotation (Shoemake's quaternion method) as a function on vectors. */
+function randomRotation(rng) {
+  const u1 = rng(), u2 = rng() * 2 * Math.PI, u3 = rng() * 2 * Math.PI;
+  const a = Math.sqrt(1 - u1), b = Math.sqrt(u1);
+  const [x, y, z, w] = [a * Math.sin(u2), a * Math.cos(u2), b * Math.sin(u3), b * Math.cos(u3)];
+  return (v) => {
+    // v' = q v q*
+    const tx = 2 * (y * v[2] - z * v[1]), ty = 2 * (z * v[0] - x * v[2]), tz = 2 * (x * v[1] - y * v[0]);
+    return [v[0] + w * tx + (y * tz - z * ty), v[1] + w * ty + (z * tx - x * tz), v[2] + w * tz + (x * ty - y * tx)];
+  };
 }
 
 function baseSeeds(S, placement) {
