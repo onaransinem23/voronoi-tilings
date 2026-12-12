@@ -1,8 +1,8 @@
 // Node test suite for the Voronoi math core. Run: node tests/run-tests.mjs
-import { buildSurface, closestSurfacePoint, radialProject, insideFace } from '../js/surface.js';
+import { buildSurface, closestSurfacePoint, radialProject, insideFace, contact } from '../js/surface.js';
 import { makeSeeds } from '../js/seeds.js';
 import { geodesicGenerators, nearestGenerator, seedChart } from '../js/geodesic.js';
-import { computeVoronoi, lloydStep, dualEdges, pathFromSeed } from '../js/voronoi.js';
+import { computeVoronoi, lloydStep, dualEdges, pathFromSeed, pinSeeds } from '../js/voronoi.js';
 import { CATALOGUE } from '../js/polyhedra.js';
 import { statSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -28,6 +28,18 @@ for (const id of SOLIDS) {
   for (const placement of ['random', 'fibonacci', 'faces', 'vertices', 'edges']) {
     const seeds = makeSeeds(S, { placement, count: 37, rngSeed: 3, jitter: placement === 'faces' ? 0.2 : 0 });
     check(seeds.every((s) => onSurface(S, s)), `${id}/${placement}: seeds on surface`);
+  }
+  for (const placement of ['faces', 'vertices', 'edges']) for (const level of [2, 3]) {
+    const seeds = makeSeeds(S, { placement, level, rngSeed: 1, jitter: 0 });
+    const keys = new Set(seeds.map((s) => s.p.map((x) => Math.round(x * 1e6)).join(',')));
+    check(seeds.every((s) => onSurface(S, s)) && keys.size === seeds.length && seeds.length > makeSeeds(S, { placement, level: level - 1 }).length, `${id}/${placement}/level ${level}: denser distinct seeds on surface`);
+  }
+  for (const placement of ['random', 'fibonacci', 'vertices', 'edges']) {
+    const seeds = makeSeeds(S, { placement, count: 5, rngSeed: 2, jitter: 0, perFace: true });
+    const covered = new Set(seeds.filter((s) => contact(S, s.p, s.f).type === 'face').map((s) => s.f));
+    check(covered.size === S.faces.length && seeds.every((s) => onSurface(S, s)), `${id}/${placement}: one seed inside every face`);
+    const D = computeVoronoi(S, seeds, 'geodesic');
+    check(D.cells.every((c) => c.area > 0), `${id}/${placement}: one cell per face, none empty`);
   }
   const r = radialProject(S, [0.3, -0.5, 0.8]);
   check(onSurface(S, r), `${id}: radial projection on surface`);
@@ -163,6 +175,18 @@ for (const id of ['cube', 'octahedron', 'truncatedCube', 'icosidodecahedron']) {
     const ups = E.filter((e, k) => k && e > E[k - 1] * (1 + 1e-9)).length;
     check(ups === 0, `${id}/${m}: Lloyd energy non-increasing (${E.map((e) => e.toFixed(5)).join(' ')})`);
     check(E[E.length - 1] < 0.8 * E[0], `${id}/${m}: Lloyd reduces energy by > 20 %`);
+  }
+}
+
+// 6b. one cell per face is kept during Lloyd
+for (const id of ['truncatedTetrahedron', 'truncatedIcosahedron']) {
+  const S = buildSurface(id, 5);
+  for (const m of METHODS) {
+    let seeds = makeSeeds(S, { placement: 'random', count: 10, rngSeed: 1, jitter: 0, perFace: true });
+    const pinned = pinSeeds(S, seeds);
+    for (let k = 0; k < 15; k++) seeds = lloydStep(S, computeVoronoi(S, seeds, m), pinned);
+    const cov = new Set(seeds.filter((s) => contact(S, s.p, s.f).type === 'face').map((s) => s.f));
+    check(cov.size === S.faces.length && seeds.every((s) => onSurface(S, s)), `${id}/${m}: every face keeps a seed during Lloyd (${cov.size}/${S.faces.length})`);
   }
 }
 

@@ -17,6 +17,10 @@ works from `file://` and on GitHub Pages) that visualises **Voronoi tilings of p
 | 3D view that plays as an animation, with a draggable slider | done: timeline = Lloyd iterations, play/pause, speed, loop, smooth in-between frames |
 | Trackball-style camera | done (`TrackballControls`) |
 | Vanilla JS + WebGL/Three.js, self-contained, hosted on github.io | done (bundle `dist/app.js`, single file `dist/voronoi-tilings.html`) |
+| Density control (owner, 2026-12-12) | done: "Density" = number of seeds (random/Fibonacci) or subdivision level k (face/vertex/edge placements: grid of each face fanned and split k×k) |
+| "Mesh" control looked broken (owner) | removed: the helper-mesh resolution is now automatic (≈30 mesh triangles per cell, 3–20 subdivisions per edge); it never changed the result |
+| Every face gets at least one cell (owner) | done: "At least one cell per face" (default on) adds a seed inside each face without one, and pins one seed per face during Lloyd (centroid clamped into its face) |
+| Pastel colours (owner) | done: pastel cell / area / neighbour palettes, softer lighting and lines |
 | Maintain this PROJECT.md | ongoing |
 
 Defaults agreed with the owner (all proposed defaults accepted): seed placements random / Fibonacci /
@@ -48,8 +52,8 @@ envelope of "generator" functions whose pairwise differences are *affine* on a f
 - Geodesic: one generator per *window image* I (the unfolded image of a seed in the plane of a face,
   valid inside a visibility cone); val = |x − I|², differences affine in the face plane.
 So the diagram is computed **exactly** (up to floating point) by clipping with half-planes, at any
-mesh resolution. The "Mesh" control only localises the computation (speed), it does not change the
-result (tested: areas at mesh 5 vs 17 agree to 1e-9 for all three methods).
+mesh resolution. The helper mesh only localises the computation (speed); its resolution is chosen
+automatically from the seed count (`autoRes` in main.js) and does not change the result (tested: areas at mesh 5 vs 17 agree to 1e-9 for all three methods).
 
 **Exact geodesics** (`js/geodesic.js`): continuous Dijkstra with windows (Chen–Han 1990 /
 Xin–Wang ICH 2009 style) specialised to convex P (no pseudo-sources). A window = an interval [q₀,q₁]
@@ -88,6 +92,11 @@ triangle split into `res²` triangles. For each fine triangle T (centroid c, cir
   The planar centroid is mapped back along the straight ray from the seed (exact geodesic). This is
   our choice of intrinsic centroid (an approximation of the Riemannian/Karcher centroid); energy has
   been non-increasing in all tests.
+**One cell per face** (option, default on): random placement draws one uniform point inside every
+face first, other placements add the face centre to faces without an interior seed (seeds on edges or
+vertices do not count). `pinSeeds` marks the first interior seed of each face; `lloydStep(S, D,
+pinned)` clamps a pinned seed's new position to the closest point of its face, nudged 1e-6 towards
+the face centre. This is a constrained Lloyd iteration (energy may decrease less).
 **Delaunay dual**: for neighbouring cells i, j the point m of their common boundary nearest to the
 seeds; geodesic: the two paths seed→m are true shortest paths (straight in the chart), others: the 3D
 chord projected onto ∂P.
@@ -126,7 +135,7 @@ Non-obvious choices:
 
 ## 4. Testing and correctness criteria
 
-`npm test` (= `node tests/run-tests.mjs`). Currently **760/760 pass**:
+`npm test` (= `node tests/run-tests.mjs`). Currently **1018/1018 pass**:
 - fine mesh area = surface area; all seed placements, radial and closest-point projections lie on ∂P;
 - geodesics: cube top→bottom centre = 2 edge lengths; vertex chart angle 3π/2 on the cube;
   symmetry d(p,q) = d(q,p) to 1e-12 (incl. seeds on vertices/edges); d(p,p) = 0; d_g ≥ |p−q|;
@@ -141,6 +150,8 @@ Non-obvious choices:
 - Lloyd: seeds stay on ∂P; energy non-increasing and reduced > 20 % in 12 steps (all methods, tested
   solids);
 - dual paths lie on ∂P and are shortest paths (distance from the seed grows linearly along them);
+- denser symmetric placements (levels 2, 3) give distinct seeds on ∂P; "one cell per face" covers
+  every face and is kept through 15 Lloyd steps (all methods);
 - bundle newer than sources.
 Browser smoke test: headless Chromium (Playwright, `--use-angle=swiftshader`) on `file://…/index.html`
 and on `dist/voronoi-tilings.html`: no console errors, stats populated, screenshots checked.

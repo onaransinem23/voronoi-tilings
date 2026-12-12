@@ -18,8 +18,8 @@ export class View3D {
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(35, 1, 0.01, 100);
     this.scene.add(this.camera);
-    this.scene.add(new THREE.HemisphereLight(0xffffff, 0x9a9a9a, 1.7));
-    const key = new THREE.DirectionalLight(0xffffff, 1.4);
+    this.scene.add(new THREE.HemisphereLight(0xffffff, 0xd8d8d8, 2.3));
+    const key = new THREE.DirectionalLight(0xffffff, 0.9);
     key.position.set(1, 2, 3);
     this.camera.add(key);
 
@@ -33,8 +33,8 @@ export class View3D {
     this.resetCamera();
 
     this.cellMat = new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
-    this.boundaryMat = new THREE.MeshBasicMaterial({ color: 0x1b1b1f, side: THREE.DoubleSide });
-    this.edgeMat = new THREE.MeshBasicMaterial({ color: 0x555a66, side: THREE.DoubleSide, transparent: true, opacity: 0.55 });
+    this.boundaryMat = new THREE.MeshBasicMaterial({ color: 0x5a5a66, side: THREE.DoubleSide });
+    this.edgeMat = new THREE.MeshBasicMaterial({ color: 0x9aa0ad, side: THREE.DoubleSide, transparent: true, opacity: 0.6 });
     this.seedMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
     this.seedRingMat = new THREE.MeshBasicMaterial({ color: 0x111111, side: THREE.BackSide });
     this.dualMat = new THREE.MeshLambertMaterial({ color: 0xd62828 });

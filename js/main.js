@@ -3,14 +3,14 @@ import * as THREE from 'three';
 import { CATALOGUE } from './polyhedra.js';
 import { buildSurface } from './surface.js';
 import { PLACEMENTS, makeSeeds, seedCount } from './seeds.js';
-import { METHODS, computeVoronoi, lloydStep, interpolateSeed } from './voronoi.js';
+import { METHODS, computeVoronoi, lloydStep, interpolateSeed, pinSeeds } from './voronoi.js';
 import { View3D } from './view3d.js';
 
 const SOLIDS = CATALOGUE.filter((e) => e.group === 'Platonic' || e.group === 'Archimedean');
 
 const DEFAULTS = {
-  solid: 'cube', res: 8, method: 'geodesic',
-  placement: 'random', count: 24, rngSeed: 1, jitter: 0,
+  solid: 'cube', method: 'geodesic',
+  placement: 'random', count: 24, level: 1, perFace: true, rngSeed: 1, jitter: 0,
   iters: 30, smooth: true, speed: '2', loop: false, t: 0,
   colorBy: 'cell', showBoundaries: true, showSeeds: true, showEdges: true, showDual: false,
   lineWidth: 1, seedSize: 1,
@@ -30,25 +30,39 @@ const view = new View3D($('view3d'));
 let S = null, Skey = '';
 let frames = []; // frames[k] = { seeds, D } after k Lloyd steps
 let framesKey = '';
+let pinned = null; // per seed: face it must stay in (one cell per face), or -1
 let shown = null; // diagram currently shown
 
-function surface() {
-  const key = `${state.solid}|${state.res}`;
-  if (key !== Skey) { S = buildSurface(state.solid, state.res); Skey = key; }
+// The helper mesh only localises the (exact) computation, so its resolution is chosen
+// automatically: about 30 mesh triangles per cell, between 3 and 20 subdivisions per edge.
+function autoRes(base, N) {
+  const fan = 2 * base.mesh.edges.length; // fan triangles = sum of face degrees
+  return Math.max(3, Math.min(20, Math.ceil(Math.sqrt((30 * N) / fan))));
+}
+let base = null, baseId = '';
+function surface(N) {
+  if (baseId !== state.solid) { base = buildSurface(state.solid, 1); baseId = state.solid; Skey = ''; }
+  if (N === undefined) return base;
+  const key = `${state.solid}|${autoRes(base, N)}`;
+  if (key !== Skey) { S = buildSurface(state.solid, autoRes(base, N)); Skey = key; }
   return S;
 }
 
 function ensureFrames(upTo) {
-  const key = `${state.solid}|${state.res}|${state.method}|${state.placement}|${state.count}|${state.rngSeed}|${state.jitter}`;
-  const Sx = surface();
+  const key = `${state.solid}|${state.method}|${state.placement}|${state.count}|${state.level}|${state.perFace}|${state.rngSeed}|${state.jitter}`;
   if (key !== framesKey) {
     framesKey = key;
-    const seeds = makeSeeds(Sx, state);
+    surface(); // base surface of the current solid (seeds do not depend on the mesh)
+    const seeds = makeSeeds(base, state);
+    surface(seeds.length);
+    const Sx = S;
     frames = [{ seeds, D: computeVoronoi(Sx, seeds, state.method) }];
+    pinned = state.perFace ? pinSeeds(Sx, seeds) : null;
   }
+  const Sx = S;
   while (frames.length <= upTo) {
     const last = frames[frames.length - 1];
-    const seeds = lloydStep(Sx, last.D);
+    const seeds = lloydStep(Sx, last.D, pinned);
     frames.push({ seeds, D: computeVoronoi(Sx, seeds, state.method) });
   }
 }
@@ -58,13 +72,11 @@ function cellColors(D) {
   const N = D.seeds.length;
   const out = [];
   if (state.colorBy === 'cell') {
-    for (let i = 0; i < N; i++) {
-      const h = (i * 0.61803398875) % 1;
-      out.push(new THREE.Color().setHSL(h, 0.55, 0.62 + 0.1 * ((i * 7) % 3 - 1) / 1));
-    }
+    // pastel: golden-ratio hues, high lightness, three lightness levels so neighbours rarely match
+    for (let i = 0; i < N; i++) out.push(new THREE.Color().setHSL((i * 0.61803398875) % 1, 0.62, 0.8 + 0.04 * ((i % 3) - 1)));
   } else if (state.colorBy === 'area') {
     const mean = D.cells.reduce((s, c) => s + c.area, 0) / N;
-    const lo = new THREE.Color('#2166ac'), mid = new THREE.Color('#f7f7f7'), hi = new THREE.Color('#b2182b');
+    const lo = new THREE.Color('#8fb8e8'), mid = new THREE.Color('#f7f5ef'), hi = new THREE.Color('#f2a1a1');
     for (const c of D.cells) {
       const r = Math.max(-1, Math.min(1, (c.area / mean - 1) / 0.3)); // ±30 % saturates
       out.push(r < 0 ? mid.clone().lerp(lo, -r) : mid.clone().lerp(hi, r));
@@ -74,15 +86,15 @@ function cellColors(D) {
   }
   return out;
 }
-const NEIGHBOUR_COLORS = { 0: '#666', 1: '#666', 2: '#7a5195', 3: '#a05195', 4: '#2a9d8f', 5: '#4f83cc', 6: '#f1f1e6', 7: '#f4a259', 8: '#d1495b', 9: '#8c1c13' };
+const NEIGHBOUR_COLORS = { 0: '#c9c9c9', 1: '#c9c9c9', 2: '#d9c2f0', 3: '#f3c4e4', 4: '#b5e6d8', 5: '#b3cdf2', 6: '#f7f5ef', 7: '#fbd7a8', 8: '#f5b3b3', 9: '#e39a9a' };
 
 // ---- rendering -------------------------------------------------------------
 function render() {
-  const Sx = surface();
   const t = Math.max(0, Math.min(state.iters, state.t));
   const k = Math.floor(t + 1e-9), u = t - k;
   busy(true);
   ensureFrames(Math.min(state.iters, u > 1e-9 ? k + 1 : k));
+  const Sx = S;
   let D;
   if (u > 1e-9 && state.smooth && frames[k + 1]) {
     const a = frames[k].seeds, b = frames[k + 1].seeds;
@@ -124,7 +136,7 @@ function updateStats(Sx, D, k) {
     ['Energy', `${D.energy.toPrecision(6)} ${state.method === 'spherical' ? '(chordal, on the unit sphere)' : '(∫ d² dA)'}`],
     ['Neighbours', histHtml],
     ['Next step moves', moved === null ? '–' : `max ${moved.toExponential(2)}`],
-    ['Compute', `${D.info.ms.toFixed(0)} ms · ${Sx.ft.length} mesh triangles${state.method === 'geodesic' ? ` · ${D.info.windows} windows` : ''}${D.info.truncated ? ' <span class="warn">(window limit hit)</span>' : ''}`],
+    ['Compute', `${D.info.ms.toFixed(0)} ms · helper mesh ${Sx.res}×${Sx.res} per fan triangle (${Sx.ft.length})${state.method === 'geodesic' ? ` · ${D.info.windows} windows` : ''}${D.info.truncated ? ' <span class="warn">(window limit hit)</span>' : ''}`],
   ];
   $('stats').innerHTML = `<table>${rows.map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join('')}</table>`;
 }
@@ -207,12 +219,16 @@ function fillSelect(sel, items, groups = false) {
 
 function syncControls() {
   $('solid').value = state.solid;
-  $('res').value = state.res; $('resRange').value = state.res;
   $('method').value = state.method;
   $('methodHelp').textContent = HELP[state.method];
   $('placement').value = state.placement;
   const counted = PLACEMENTS.find((p) => p.id === state.placement).counted;
   $('countRow').hidden = !counted;
+  $('levelRow').hidden = counted;
+  $('level').value = state.level; $('levelRange').value = state.level;
+  $('perFace').checked = state.perFace;
+  $('levelCount').textContent = counted ? '' : `${seedCount(surface(), state)} cells`;
+  $('countNote').textContent = counted && state.perFace && state.count < surface().faces.length ? `raised to ${surface().faces.length} (one per face)` : '';
   $('count').value = state.count; $('countRange').value = Math.min(400, state.count);
   $('rngSeed').value = state.rngSeed;
   $('jitter').value = state.jitter; $('jitterRange').value = Math.min(1, state.jitter);
@@ -278,11 +294,12 @@ function init() {
   $('solid').addEventListener('change', (e) => { state.solid = e.target.value; changed(true); });
   $('method').addEventListener('change', (e) => { state.method = e.target.value; changed(true); });
   $('placement').addEventListener('change', (e) => { state.placement = e.target.value; changed(true); });
-  bindNumber('res', 'res', { range: 'resRange', min: 2, max: 40 });
+  bindNumber('level', 'level', { range: 'levelRange', min: 1, max: 10 });
   bindNumber('count', 'count', { range: 'countRange', min: 1, max: 2000 });
   bindNumber('rngSeed', 'rngSeed', { min: 0, max: 2 ** 31 });
   bindNumber('jitter', 'jitter', { range: 'jitterRange', int: false, min: 0, max: 5 });
   bindNumber('iters', 'iters', { min: 0, max: 500, timeline: false });
+  $('perFace').addEventListener('change', (e) => { state.perFace = e.target.checked; changed(true); });
   $('dice').addEventListener('click', () => { state.rngSeed = Math.floor(Math.random() * 1e6); changed(true); });
   $('smooth').addEventListener('change', (e) => { state.smooth = e.target.checked; if (!state.smooth) state.t = Math.round(state.t); changed(false); });
   $('speed').addEventListener('change', (e) => { state.speed = e.target.value; writeHash(); });

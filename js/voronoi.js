@@ -11,7 +11,7 @@
 //   geodesic  : one generator per window image I, val = |x - I|²    (exact inside its
 //               visibility cone; cones are ignored when clipping, see PROJECT.md)
 import { sub, add, scale, dot, norm, normalize, apply } from './geom.js';
-import { triArea, solidAngle, closestSurfacePoint, radialProject, fineTrianglesAt } from './surface.js';
+import { triArea, solidAngle, closestSurfacePoint, closestOnFace, radialProject, contact } from './surface.js';
 import { geodesicGenerators, nearestGenerator, inCone } from './geodesic.js';
 import { to2 } from './surface.js';
 
@@ -248,7 +248,27 @@ function chartCoords(ch, x) {
  *   geodesic  : centroid in the seed's exponential-map chart (the cell unfolded from its seed),
  *               mapped back to the surface along the straight (geodesic) ray from the seed
  */
-export function lloydStep(S, D) {
+export function lloydStep(S, D, pinned = null) {
+  const next = lloydCentroids(S, D);
+  if (!pinned) return next;
+  // pinned[i] = face that seed i must stay inside (keeps one cell per face): clamp the centroid
+  // to that face, then pull it a hair towards the face centre so it stays in the interior
+  return next.map((s, i) => {
+    const f = pinned[i];
+    if (f < 0 || (s.f === f && contact(S, s.p, f).type === 'face')) return s;
+    const q = closestOnFace(S, f, s.p);
+    return { p: add(scale(q, 1 - 1e-6), scale(S.faces[f].c, 1e-6)), f };
+  });
+}
+
+/** Which seed keeps each face covered: pinned[i] = face index, or -1 (first interior seed per face). */
+export function pinSeeds(S, seeds) {
+  const pinned = seeds.map(() => -1), done = new Set();
+  seeds.forEach((s, i) => { if (!done.has(s.f) && contact(S, s.p, s.f).type === 'face') { pinned[i] = s.f; done.add(s.f); } });
+  return pinned;
+}
+
+function lloydCentroids(S, D) {
   return D.seeds.map((s, i) => {
     const C = D.cells[i];
     if (C.area <= 0) return s;
