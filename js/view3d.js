@@ -35,8 +35,8 @@ export class View3D {
     this.cellMat = new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
     this.boundaryMat = new THREE.MeshBasicMaterial({ color: 0x5a5a66, side: THREE.DoubleSide });
     this.edgeMat = new THREE.MeshBasicMaterial({ color: 0x9aa0ad, side: THREE.DoubleSide, transparent: true, opacity: 0.6 });
-    this.seedMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
-    this.seedRingMat = new THREE.MeshBasicMaterial({ color: 0x111111, side: THREE.BackSide });
+    this.seedMat = new THREE.MeshPhongMaterial({ color: 0xf0c03a, emissive: 0x4a3400, specular: 0xfff2b0, shininess: 60 });
+    this.seedRingMat = new THREE.MeshBasicMaterial({ color: 0x8a6a10, side: THREE.BackSide });
     this.dualMat = new THREE.MeshLambertMaterial({ color: 0xd62828 });
     this.objects = {};
 
